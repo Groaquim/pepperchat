@@ -46,6 +46,9 @@ class ModuleCommandable(naoqi.ALModule):
 
     # Active la respiration naturelle et le suivi du regard même sans Autonomous Life
     self.bg_movement.setEnabled(True)
+    self.speaking_movement = ALProxy("ALSpeakingMovement", robot_ip, robot_port)
+    self.speaking_movement.setEnabled(True)
+    self.speaking_movement.setMode("contextual")
     self.awareness.setStimulusDetectionEnabled("People", True)
     self.awareness.setStimulusDetectionEnabled("Sound", True)
     self.awareness.setEngagementMode("FullyEngaged")
@@ -98,9 +101,8 @@ class ModuleCommandable(naoqi.ALModule):
                   "[Choregraphe] État PepperChat :", self.pepperchat_active
               )
               if self.pepperchat_active:
-                # Limite les mouvements de tête pendant l'écoute micro
                 try:
-                  self.awareness.pauseAwareness()
+                  self.awareness.resumeAwareness()
                 except Exception:
                   pass
               else:
@@ -121,10 +123,10 @@ class ModuleCommandable(naoqi.ALModule):
             data = encode(self.pending_speech)
             self.pending_speech = ""
             self.state_reporter.report_talking(True)
-            if self.speech_config and self.speech_config.animated:
-              self.aup.say(data)
-            else:
+            if self.speech_config and self.speech_config.animated is False:
               self.tts.say(data)
+            else:
+              self.aup.say(data)
           elif self.pending_speech and not self.pepperchat_active:
             self.pending_speech = ""
 
