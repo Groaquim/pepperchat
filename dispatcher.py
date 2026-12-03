@@ -1,18 +1,21 @@
 import dotenv
 
 dotenv.load_dotenv()
-import threading, time, json, os
 from datetime import datetime
+import json
+import os
+import socket
+import threading
+import time
+import numpy as np
 
-import oai_dialogue.pepper_command as pepper_command
-from oai_dialogue.speech_to_text.pepper_text_speaker import PepperTextSpeaker
-from oai_dialogue.speech_to_text import pcm_utils, subtitles, silerovad
-from oai_dialogue.speech_to_text.groq_transcriber import GroqTranscriber
-from oai_dialogue.speech_to_text.transcriber import TranscriberResult
 from oaichat.openaichat import OaiChat
 import oai_dialogue.comm as comm
-import socket
-import numpy as np
+import oai_dialogue.pepper_command as pepper_command
+from oai_dialogue.speech_to_text import pcm_utils, silerovad, subtitles
+from oai_dialogue.speech_to_text.groq_transcriber import GroqTranscriber
+from oai_dialogue.speech_to_text.pepper_text_speaker import PepperTextSpeaker
+from oai_dialogue.speech_to_text.transcriber import TranscriberResult
 
 dotenv.load_dotenv(os.getenv('DIALOGUE_ENV', 'dialogue.env'))
 
@@ -42,12 +45,12 @@ def main():
   pts = PepperTextSpeaker(
       command_sender=command_sender, subtitle_server=subtitles.SubtitleServer()
   )
-  # pts.push_text(os.getenv('SAY', ''))  # Désactivé pour attendre le bouton sur la tablette
 
   # Initialisation du cerveau (Groq Llama 3.3) et des oreilles (Groq Whisper)
   chat = OaiChat(user='pepper_jpo', prompt=os.getenv('OPENAI_PROMPTFILE'))
   transcriber = GroqTranscriber(language='fr')
   is_bot_busy = False
+  response_lock = threading.Lock()
 
   def on_robot_state_change(state: comm.RobotState):
     print(state)
@@ -63,9 +66,47 @@ def main():
       logdir, datetime.now().strftime('dialogue_%Y-%m-%d_%H%M%S.log')
   )
 
-  def on_transcript(result: TranscriberResult):
+  def process_user_input(user_text: str, from_tablet: bool = False):
     nonlocal is_bot_busy
-    # Ignore toute transcription si le bouton tablette n'est pas actif
+    if not robot_state_listener.state.pepperchat_active:
+      return
+
+    with response_lock:
+      is_bot_busy = True
+      # Vide tout résidu audio en cours pour éviter une double réponse
+      if hasattr(transcriber, '_buffer'):
+        transcriber._buffer.clear()
+
+      source_tag = 'USER (tablette):' if from_tablet else 'USER:'
+      print(source_tag, user_text)
+
+      try:
+        response = chat.respond(user_text)
+        reply_text = response.getText().strip()
+
+        if not from_tablet and '[IGNORE]' in reply_text:
+          print('PEPPER (ignoré - discussion externe) :', user_text)
+          return
+
+        print('PEPPER:', reply_text)
+        pts.push_text(reply_text)
+
+        with open(logfile, 'a', encoding='utf-8') as f:
+          json.dump(
+              {
+                  'time': datetime.now().isoformat(),
+                  'source': 'tablet' if from_tablet else 'voice',
+                  'user': user_text,
+                  'response': reply_text,
+              },
+              f,
+              ensure_ascii=False,
+          )
+          f.write(',\n')
+      finally:
+        is_bot_busy = False
+
+  def on_transcript(result: TranscriberResult):
     if not robot_state_listener.state.pepperchat_active:
       return
     if not result.is_final or not result.transcripts:
@@ -79,34 +120,13 @@ def main():
         'merci',
         'merci.',
         'merci !',
+        'sous-titrage société radio-canada',
+        'sous-titrage société radio-canada.',
     }
     if user_text.lower() in hallucinations:
       return
 
-    print('USER:', user_text)
-    is_bot_busy = True
-    try:
-      response = chat.respond(user_text)
-      reply_text = response.getText().strip()
-      if "[IGNORE]" in reply_text:
-        print("PEPPER (ignoré - discussion externe) :", user_text)
-        return
-      print('PEPPER:', reply_text)
-      pts.push_text(reply_text)
-
-      with open(logfile, 'a', encoding='utf-8') as f:
-        json.dump(
-            {
-                'time': datetime.now().isoformat(),
-                'user': user_text,
-                'response': reply_text,
-            },
-            f,
-            ensure_ascii=False,
-        )
-        f.write(',\n')
-    finally:
-      is_bot_busy = False
+    process_user_input(user_text, from_tablet=False)
 
   transcriber.add_transcript_callback(on_transcript)
 
@@ -114,7 +134,7 @@ def main():
 
   def on_speech_end(_sample_rate, _channel_cnt, _pcm16_chunks):
     if not robot_state_listener.state.pepperchat_active:
-      if hasattr(transcriber, "_buffer"):
+      if hasattr(transcriber, '_buffer'):
         transcriber._buffer.clear()
       return
     duration = time.time() - speech_start_time if speech_start_time else 1.0
@@ -130,8 +150,7 @@ def main():
   def mic_callback(sample_rate, channel_cnt, frames):
     nonlocal speech_start_time
     if not robot_state_listener.state.pepperchat_active:
-      # Vide tout résidu audio accumulé avant la coupure
-      if hasattr(transcriber, "_buffer"):
+      if hasattr(transcriber, '_buffer'):
         transcriber._buffer.clear()
       return
 
@@ -142,23 +161,34 @@ def main():
       speech_start_time = time.time()
     silero.push_pcm16_frames(sample_rate, channel_cnt, frames)
 
+  def tablet_text_listener(port=50009):
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(('0.0.0.0', port))
+    print(f'[Tablette] En écoute des questions écrites sur le port UDP {port}...')
+    while True:
+      data, _ = sock.recvfrom(4096)
+      question = data.decode('utf-8', errors='ignore').strip()
+      if question:
+        process_user_input(question, from_tablet=True)
+
   def listen_on_pepper_mic(callbacks, port=50008):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind(("0.0.0.0", port))
-    print(f"[Audio] En écoute du micro de Pepper sur le port UDP {port}...")
+    sock.bind(('0.0.0.0', port))
+    print(f'[Audio] En écoute du micro de Pepper sur le port UDP {port}...')
     first_packet = True
     while True:
       data, addr = sock.recvfrom(16384)
       if first_packet:
         print(
-            f"[Audio PC] Premier paquet reçu de {addr}, taille: {len(data)}"
-            " octets"
+            f'[Audio PC] Premier paquet reçu de {addr}, taille: {len(data)}'
+            ' octets'
         )
         first_packet = False
       frames = np.frombuffer(data, dtype=np.int16)
       for cb in callbacks:
         cb(16000, 1, frames)
 
+  threading.Thread(target=tablet_text_listener, daemon=True).start()
   listen_on_pepper_mic([mic_callback])
 
 

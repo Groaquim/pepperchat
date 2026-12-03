@@ -1,0 +1,42 @@
+# PROGRAMME PÉDAGOGIQUE ENSC (2026-2027)
+Combine informatique, mathématiques, sciences cognitives, facteurs humains, IA, technologies cognitives, langues et gestion de projet. 1A et 2A : compétences fondamentales/transversales. 3A : spécialisation.
+
+## 1ère année (1A)
+- **S5** :
+  - *Sciences fondamentales* : bases de données et programmation web, introduction à la programmation, probabilités et statistique, technologie et prototypage rapide.
+  - *Ingénierie cognitique* : systèmes sensori-moteurs, cognitique et bases de la cognition, facteurs humains/utilisabilité/UX.
+  - *Culture & langues* : culture/expression/comportement, anglais ou autre LV, LV2 optionnelle.
+  - *Projets & adaptation* : projet transdisciplinaire, projet transpromotion, soutiens (informatique, maths, biologie), parcours différenciés (adaptation selon cursus antérieur en maths, info, psychologie, biologie humaine).
+- **S6** :
+  - *Sciences fondamentales* : communication web, statistique inférentielle et analyse de données, programmation avancée, signaux et systèmes.
+  - *Ingénierie cognitique* : régulation du comportement et monitoring humain, connaissances et représentation, gestion des connaissances et compétences, principes et usages de l'IA générative.
+  - *Culture & langues* : gestion de projet et ingénierie de conception, culture/expression/comportement, engagement étudiant, anglais ou autre LV, LV2 optionnelle, initiation à l'aéronautique (option).
+  - *Projet, stage & soutien* : projet transdisciplinaire, stage d'initiation, soutiens (automatique, informatique, maths, traitement du signal).
+
+## 2ème année (2A)
+- **S7** :
+  - *Sciences fondamentales* : génie logiciel, modélisation statistique et systèmes dynamiques (2 parties), traitement du signal (inclut images/vidéo numériques).
+  - *Ingénierie cognitique* : conception centrée utilisateur et innovation, bases de l'IA, ingénierie cognitique et interaction homme-système, technologies cognitiques.
+  - *Culture, langues & projet* : 2 enseignements au choix parmi (culture/expression/comportement, engagement étudiant, accompagnement vers l'entreprise), anglais IELTS/TOEIC ou autre LV, LV2 optionnelle, projet transpromotion, prévention et secours civiques.
+- **S8** :
+  - *Sciences fondamentales* : commande et automatique, développement mobile, modélisation mathématique, P2I (projet informatique/ingénierie individuel).
+  - *Ingénierie cognitique* : conception centrée utilisateur et innovation, facteurs humains et ingénierie cognitique, apprentissage automatique, systèmes d'aide/suppléance et méthodes de conception adaptées, technologies cognitiques avancées.
+  - *Culture, langues & stage* : 2 enseignements au choix parmi (culture/expression/comportement, enjeux de l'entreprise, engagement étudiant), anglais opérationnel ou autre LV, LV2 optionnelle, soutien anglais, stage d'application.
+
+## 3ème année (3A) & Stages
+- **S9 (voie Cognitique)** :
+  - *Tronc commun* : interactions humains-robots et architectures cognitives, IA et société, intelligence collective, méthodes cognitiques intégrées (UX, KX, HX), ingénierie cognitique.
+  - *Culture, langues & projet* : culture ingénieur et grand oral, anglais ou autre LV, LV2 optionnelle, engagement étudiant (option), projet de fin d'études, module de spécialisation + cours du parcours choisi. *(Note : le parcours Robotique et apprentissage a un programme spécifique).*
+- **S10** : stage de fin d'études (5 à 6 mois, 30 ECTS, en entreprise ou recherche).
+- **Stages obligatoires** : 1A = initiation (4 à 12 semaines) | 2A = application (12 à 16 semaines) | 3A = fin d'études (5 à 6 mois).
+- **Mobilité internationale** : possibilités de mobilité académique, parcours croisés et semestres à l'étranger (aucune destination, partenariat ni admission garantis sans info complémentaire).
+
+## 4 Parcours de spécialisation (3A)
+- **Intelligence artificielle** (resp. Baptiste Pesquet) : science des données, apprentissage automatique avancé, modèles génératifs, raisonnement, optimisation, explicabilité de l'IA, mise en production des systèmes IA.
+- **Robotique et apprentissage** (resp. Jean-Marc Salotti, commun avec l'ENSEIRB-MATMECA) :
+  - *Modélisation/commande* : contrôle commande, modélisation des robots et analyse des performances, méthodes numériques pour la robotique.
+  - *IA/robotique* : interactions humains-robots, IA pour la robotique autonome, planification, outils d'imagerie pour la robotique.
+  - *Embarqué & projets* : mécatronique, projet systèmes embarqués, projet robotique + état de l'art.
+  - *Intégration/culture* : ateliers (réalisation d'un 1er robot, IA pour l'industrie, ROS, Robots et Agro), journée auprès d'un dirigeant, communication scientifique orale, séminaire R4, culture scientifique, anglais, intégration en entreprise, engagement étudiant (option).
+- **Systèmes cognitifs hybrides** (resp. Pierre-Alexandre Favier) : coopération humain-machine, partage des tâches et décisions, systèmes multi-agents, programmation symbolique, technologies immersives, systèmes cognitifs hybrides, éthique des technologies.
+- **Augmentation et autonomie** (resp. Véronique Lespinet-Najib) : assistance aux capacités humaines, accessibilité, handicap, vieillissement, dispositifs d'aide/suppléance, facteurs humains, place de l'humain dans les systèmes autonomes.

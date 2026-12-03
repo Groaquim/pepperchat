@@ -2,8 +2,9 @@
 
 ROBOT_PORT = 9559  # Robot
 ROBOT_IP = "10.138.204.219"  # Pepper default
-PC_IP = "127.0.0.1"  # <-- À remplacer par l'IPv4 de ton PC sur le réseau local
+PC_IP = "10.138.204.192"  # IPv4 de ton PC sur le réseau local
 AUDIO_UDP_PORT = 50008
+TEXT_UDP_PORT = 50009
 
 import codecs
 from optparse import OptionParser
@@ -64,17 +65,31 @@ class ModuleCommandable(naoqi.ALModule):
 
     # État d'activation piloté par le bouton HTML sur la tablette
     self.pepperchat_active = False
+
     try:
       self.memory.insertData("ENSC/PepperChat/Active", False)
     except Exception:
       pass
 
-    # Abonnement aux capteurs tactiles et au bouton de la tablette
+    try:
+      self.memory.insertData("ENSC/PepperChat/Subtitles", "")
+    except Exception:
+      pass
+
+    try:
+      self.memory.insertData("ENSC/PepperChat/TextInput", "")
+    except Exception:
+      pass
+
+    # Abonnement aux capteurs tactiles, au bouton de la tablette et au texte en entrée
     self.memory.subscribeToEvent(
         "TouchChanged", self.getName(), "on_touch_changed"
     )
     self.memory.subscribeToEvent(
         "ENSC/PepperChat/Active", self.getName(), "on_pepperchat_toggled"
+    )
+    self.memory.subscribeToEvent(
+        "ENSC/PepperChat/TextInput", self.getName(), "on_tablet_text_input"
     )
 
     self.touched = False
@@ -83,62 +98,68 @@ class ModuleCommandable(naoqi.ALModule):
     self.tablet_wifi_config = None
     self.speech_config = None
 
-    def speech_loop():
-      last_state = None
-      last_sync = 0
-      while self.running:
+    start_thread(self.speech_loop)
+
+  def speech_loop(self):
+    last_state = None
+    last_sync = 0
+    while self.running:
+      try:
         try:
-          try:
-            val = self.memory.getData("ENSC/PepperChat/Active")
-            self.pepperchat_active = bool(val)
-          except Exception:
-            self.pepperchat_active = False
+          val = self.memory.getData("ENSC/PepperChat/Active")
+          self.pepperchat_active = bool(val)
+        except Exception:
+          self.pepperchat_active = False
 
-          now = time.time()
-          if self.pepperchat_active != last_state or (now - last_sync > 1.0):
-            if self.pepperchat_active != last_state:
-              print(
-                  "[Choregraphe] État PepperChat :", self.pepperchat_active
-              )
-              if self.pepperchat_active:
-                try:
-                  self.awareness.resumeAwareness()
-                except Exception:
-                  pass
-              else:
-                self.stop_talking()
-                try:
-                  self.awareness.resumeAwareness()
-                except Exception:
-                  pass
-              last_state = self.pepperchat_active
-
-            self.state_reporter.state.pepperchat_active = (
-                self.pepperchat_active
-            )
-            self.state_reporter.report_cur_state()
-            last_sync = now
-
-          if self.pending_speech and self.pepperchat_active:
-            data = encode(self.pending_speech)
-            self.pending_speech = ""
-            self.state_reporter.report_talking(True)
-            if self.speech_config and self.speech_config.animated is False:
-              self.tts.say(data)
+        now = time.time()
+        if self.pepperchat_active != last_state or (now - last_sync > 1.0):
+          if self.pepperchat_active != last_state:
+            print("[Choregraphe] État PepperChat :", self.pepperchat_active)
+            if self.pepperchat_active:
+              try:
+                self.awareness.resumeAwareness()
+              except Exception:
+                pass
             else:
-              self.aup.say(data)
-          elif self.pending_speech and not self.pepperchat_active:
-            self.pending_speech = ""
+              self.stop_talking()
+              try:
+                self.awareness.resumeAwareness()
+              except Exception:
+                pass
+            last_state = self.pepperchat_active
 
-          self.state_reporter.report_talking(False)
-        except:
-          traceback.print_exc()
-        time.sleep(0.05)
+          self.state_reporter.state.pepperchat_active = self.pepperchat_active
+          self.state_reporter.report_cur_state()
+          last_sync = now
 
-    start_thread(speech_loop)
+        if self.pending_speech and self.pepperchat_active:
+          data = encode(self.pending_speech)
+          self.pending_speech = ""
+          self.state_reporter.report_talking(True)
+          try:
+            self.memory.raiseEvent("ENSC/PepperChat/Subtitles", data)
+          except Exception:
+            pass
+
+          if self.speech_config and self.speech_config.animated is False:
+            self.tts.say(data)
+          else:
+            self.aup.say(data)
+
+          try:
+            self.memory.raiseEvent("ENSC/PepperChat/Subtitles", "")
+          except Exception:
+            pass
+        elif self.pending_speech and not self.pepperchat_active:
+          self.pending_speech = ""
+
+        self.state_reporter.report_talking(False)
+      except:
+        traceback.print_exc()
+      time.sleep(0.05)
 
   def processRemote(
-    self, nbOfChannels, nbOfSamplesByChannel, timeStamp, inputBuffer
+      self, nbOfChannels, nbOfSamplesByChannel, timeStamp, inputBuffer
   ):
     if not hasattr(self, "_audio_debug_printed"):
       print("[Audio Robot] Premier flux reçu depuis Pepper !")
@@ -157,6 +178,16 @@ class ModuleCommandable(naoqi.ALModule):
     )
     if not self.pepperchat_active:
       self.stop_talking()
+
+  def on_tablet_text_input(self, key, value, message):
+    """Déclenché quand l'utilisateur envoie une question écrite sur la tablette"""
+    if value and self.pepperchat_active:
+      text = encode(value) if isinstance(value, unicode) else str(value)
+      print("[Tablette] Question écrite :", text)
+      try:
+        self.audio_sock.sendto(text, (PC_IP, TEXT_UDP_PORT))
+      except Exception as e:
+        print("[Tablette] Erreur envoi texte UDP :", e)
 
   def on_command(self, command):
     try:
@@ -191,8 +222,6 @@ class ModuleCommandable(naoqi.ALModule):
   def on_touch_changed(self, name, touches):
     touched = any([len(touch) > 1 and touch[1] == True for touch in touches])
     self.state_reporter.report_head_touched(touched)
-    if touched:
-      self.stop_talking()
 
   def __del__(self):
     self.stop()
@@ -205,6 +234,9 @@ class ModuleCommandable(naoqi.ALModule):
     try:
       self.memory.unsubscribeToEvent("TouchChanged", self.getName())
       self.memory.unsubscribeToEvent("ENSC/PepperChat/Active", self.getName())
+      self.memory.unsubscribeToEvent(
+          "ENSC/PepperChat/TextInput", self.getName()
+      )
     except Exception:
       pass
     try:
@@ -220,8 +252,18 @@ class ModuleCommandable(naoqi.ALModule):
 
   def stop_talking(self):
     self.pending_speech = ""
-    self.tts.stopAll()
-    self.state_reporter.report_talking(False)
+    try:
+      self.tts.stopAll()
+    except Exception:
+      pass
+    try:
+      self.memory.raiseEvent("ENSC/PepperChat/Subtitles", "")
+    except Exception:
+      pass
+    try:
+      self.state_reporter.report_talking(False)
+    except Exception:
+      pass
 
 
 def main():

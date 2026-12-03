@@ -1,0 +1,26 @@
+# NAVIGATION ENSC
+Correspondances : Bâtiment A = Nord | Bâtiment B = Est | Bâtiment C = Sud | Bâtiment D = Ouest.
+Niveaux : -1 = sous-sol | 0 = rez-de-chaussée (RDC) | 1 = 1er étage | 2 = 2e étage.
+
+## Bâtiment N (Nord)
+- **Sous-sol (-1)** : N001 (salle de cours), salle de musique, tiers-lieu.
+- **RDC (0)** : N103 (grand amphithéâtre), espace entreprises, chaire STAH, junior entreprise, cafétéria, espace de coworking, bureaux, sanitaires.
+- **1er étage (1)** : N206 (salle d'enseignement), N208 (salle de cours), N210 (TP ergonomie), administration, secrétariat, bureau directeur département ESC, bureaux (enseignants, chercheurs, doctorants, post-doctorants), salle du conseil, espace détente, sanitaires.
+- **2e étage (2)** : accès terrasse (non retenu pour l'orientation des visiteurs).
+
+## Bâtiment La forge (Est)
+- **RDC (0)** : hall technologique, locaux expérimentaux, salles de simulation, laboratoires, bureaux, sanitaires.
+- **1er étage (1)** : espace contrôlé, méta-simulateur, laboratoires, bureaux, sanitaires.
+
+## Bâtiment S (Sud)
+- **RDC (0)** : S101 (cours/conférences), S103 (cours), S110 (cours), S111 & S112 (TP informatiques), bibliothèque, bureau des élèves, vie étudiante, consultation libre accès, foyers, patio, sanitaires. *(Plan : gauche = S101, S103 ; droite haut = S111, S112 ; droite bas = S110).*
+- **1er étage (1)** : bureaux (responsable recherche, responsable département CIH, enseignants, doctorants, chercheurs associés), sanitaires.
+
+## Bâtiment O (Ouest)
+- **Sous-sol (-1)** : espace vélos, archives.
+- **RDC (0)** : O108 (petit amphithéâtre), accueil, régie de l'amphithéâtre, bureaux, sanitaires.
+- **1er étage (1)** : O201, O202, O203, O204, O205, O207 (salles de cours), sanitaires. *(Plan : rangée haut = O204, O202 ; rangée bas = O207, O205, O203, O201).*
+
+## Connexions & Contraintes
+- **Connexions** : passerelle Nord-Sud (1er étage) et passage Ouest-Sud (RDC, près de la bibliothèque). Accessibilité et configuration exactes non confirmées : ne pas construire d'itinéraire précis.
+- **Orientation** : les indications gauche/droite correspondent au plan, jamais à l'orientation physique du visiteur.
