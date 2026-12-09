@@ -19,6 +19,10 @@ from oai_dialogue.speech_to_text.transcriber import TranscriberResult
 
 dotenv.load_dotenv(os.getenv('DIALOGUE_ENV', 'dialogue.env'))
 
+# Seuil d'amplitude RMS minimale (échelle int16 : 0 à 32768).
+# À calibrer sur le stand grâce aux logs "[Audio] RMS mesuré : ..."
+MIN_RMS_THRESHOLD = 200.0
+
 
 def main():
   command_sender = pepper_command.CommandSender()
@@ -77,15 +81,26 @@ def main():
       if hasattr(transcriber, '_buffer'):
         transcriber._buffer.clear()
 
-      source_tag = 'USER (tablette):' if from_tablet else 'USER:'
+      source_tag = 'USER (tablette):' if from_tablet else 'USER (brut):'
       print(source_tag, user_text)
 
       try:
-        response = chat.respond(user_text)
+        # 1. Filtrage et extraction de la question pour les entrées vocales
+        clean_query = user_text
+        if not from_tablet:
+          clean_query = chat.filterAndExtract(user_text)
+          if not clean_query:
+            print('PEPPER (ignoré par le routeur) :', user_text)
+            return
+          if clean_query != user_text:
+            print('USER (question extraite) :', clean_query)
+
+        # 2. Réponse par le modèle principal (gpt-oss-120b)
+        response = chat.respond(clean_query)
         reply_text = response.getText().strip()
 
         if not from_tablet and '[IGNORE]' in reply_text:
-          print('PEPPER (ignoré - discussion externe) :', user_text)
+          print('PEPPER (ignoré par modèle principal) :', clean_query)
           return
 
         print('PEPPER:', reply_text)
@@ -96,7 +111,8 @@ def main():
               {
                   'time': datetime.now().isoformat(),
                   'source': 'tablet' if from_tablet else 'voice',
-                  'user': user_text,
+                  'raw_user': user_text,
+                  'user': clean_query,
                   'response': reply_text,
               },
               f,
@@ -132,16 +148,35 @@ def main():
 
   speech_start_time = 0.0
 
-  def on_speech_end(_sample_rate, _channel_cnt, _pcm16_chunks):
+  def on_speech_end(_sample_rate, _channel_cnt, pcm16_chunks):
     if not robot_state_listener.state.pepperchat_active:
       if hasattr(transcriber, '_buffer'):
         transcriber._buffer.clear()
       return
+
+    # Filtre de proximité (énergie RMS) avant d'envoyer à Whisper
+    if pcm16_chunks:
+      all_samples = np.concatenate(pcm16_chunks).astype(np.float32)
+      rms = (
+          float(np.sqrt(np.mean(np.square(all_samples))))
+          if all_samples.size > 0
+          else 0.0
+      )
+      print(
+          f'[Audio] RMS mesuré : {rms:.1f} (seuil : {MIN_RMS_THRESHOLD})'
+      )
+
+      if rms < MIN_RMS_THRESHOLD:
+        print('[Audio] Voix trop lointaine/faible ignorée avant Whisper.')
+        if hasattr(transcriber, '_buffer'):
+          transcriber._buffer.clear()
+        return
+
     duration = time.time() - speech_start_time if speech_start_time else 1.0
     transcriber.flush_and_transcribe(speech_start_time, duration)
 
   silero = silerovad.SileroVad(
-      threshold=0.5,
+      threshold=0.60,
       head_millis=500,
       speech_stream_callback=transcriber.push_pcm16_frames,
       speech_end_callback=on_speech_end,

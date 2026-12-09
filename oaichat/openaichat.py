@@ -115,6 +115,7 @@ TOPIC_KEYWORDS = {
         r'\bhoraire',
         r'\bfin\b',
         r'\bprogramme de la journée',
+        r"\baujourd'hui"
         r'\bstand',
     ],
     'ecole': [
@@ -136,6 +137,14 @@ TOPIC_KEYWORDS = {
         r"\bcombien d'années",
     ],
 }
+
+ROUTER_PROMPT = """Tu es un filtre d'entrée pour Pepper, le robot humanoïde d'accueil de l'ENSC (École Nationale Supérieure de Cognitique).
+Tu reçois la transcription brute du micro en Journée Portes Ouvertes (environnement bruyant avec des passants qui discutent à côté).
+
+Règles strictes :
+1. Si la transcription contient une salutation, une question ou une réponse adressée au robot (seule ou mélangée avec une discussion voisine), extrais et nettoie UNIQUEMENT la partie destinée à Pepper, sans y répondre.
+2. Si toute la transcription est uniquement une discussion entre tiers à côté (aucune adresse au robot, aucun lien avec l'école/les études/le robot, et ne répond pas à la dernière phrase de Pepper), réponds UNIQUEMENT : IGNORE
+3. Ne réponds jamais à la question, renvoie uniquement la question nettoyée ou IGNORE."""
 
 
 class OaiChat:
@@ -192,6 +201,40 @@ class OaiChat:
 
     return '\n\n'.join(matched)
 
+  def filterAndExtract(self, rawText):
+    """Filtre les discussions externes et extrait uniquement la requête destinée à Pepper."""
+    last_bot = ''
+    for msg in reversed(self.history[1:]):
+      if msg.get('role') == 'assistant':
+        last_bot = msg.get('content', '')
+        break
+
+    user_payload = (
+        f'Dernière phrase de Pepper : "{last_bot}"\nTranscription captée :'
+        f' "{rawText}"'
+        if last_bot
+        else f'Transcription captée : "{rawText}"'
+    )
+
+    try:
+      res = self.client.chat.completions.create(
+          model='openai/gpt-oss-20b',
+          messages=[
+              {'role': 'system', 'content': ROUTER_PROMPT},
+              {'role': 'user', 'content': user_payload},
+          ],
+          reasoning_effort='low',
+          temperature=0.0,
+          max_tokens=150,
+      )
+      cleaned = res.choices[0].message.content.strip().strip('"')
+      if cleaned == 'IGNORE' or '[IGNORE]' in cleaned:
+        return None
+      return cleaned
+    except Exception as ex:
+      print('Router failed, falling back to raw text:', ex)
+      return rawText
+
   def respond(self, inputText):
     start = datetime.now()
     self.moderation = None
@@ -222,17 +265,18 @@ class OaiChat:
     response = None
     try:
       response = self.client.chat.completions.create(
-          model="openai/gpt-oss-120b",
+          model='openai/gpt-oss-120b',
           messages=messages_to_send,
           max_tokens=800,
-          reasoning_effort="low",  # <-- Réduit le temps de réflexion (latence minimale)
+          reasoning_effort='low',  # Réduit le temps de réflexion (latence minimale)
           temperature=0.6,
       )
     except Exception as ex:
       print('Primary model failed, trying fallback:', ex)
       response = self.client.chat.completions.create(
-          model='llama-3.1-8b-instant',
+          model='openai/gpt-oss-20b',
           messages=messages_to_send,
+          reasoning_effort='low',
           max_tokens=800,
       )
 
