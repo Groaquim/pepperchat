@@ -222,16 +222,18 @@ class OaiChat:
     response = None
     try:
       response = self.client.chat.completions.create(
-          model='qwen/qwen3.8-27b',
+          model="openai/gpt-oss-120b",
           messages=messages_to_send,
           max_tokens=800,
+          reasoning_effort="low",  # <-- Réduit le temps de réflexion (latence minimale)
+          temperature=0.6,
       )
     except Exception as ex:
       print('Primary model failed, trying fallback:', ex)
       response = self.client.chat.completions.create(
           model='llama-3.1-8b-instant',
           messages=messages_to_send,
-          max_tokens=150,
+          max_tokens=800,
       )
 
     r = OaiResponse(response.model_dump_json())

@@ -46,7 +46,7 @@ def main():
       command_sender=command_sender, subtitle_server=subtitles.SubtitleServer()
   )
 
-  # Initialisation du cerveau (Groq Llama 3.3) et des oreilles (Groq Whisper)
+  # Initialisation du cerveau et des oreilles
   chat = OaiChat(user='pepper_jpo', prompt=os.getenv('OPENAI_PROMPTFILE'))
   transcriber = GroqTranscriber(language='fr')
   is_bot_busy = False
