@@ -114,9 +114,18 @@ TOPIC_KEYWORDS = {
         r'\bheure',
         r'\bhoraire',
         r'\bfin\b',
-        r'\bprogramme de la journée',
-        r"\baujourd'hui"
+        r'\bprogramme',
+        r'\bplanning\b',
         r'\bstand',
+        r'\baujourd\'?hui\b',
+        r'\bjournée\b',
+        r'\bce matin\b',
+        r'\bcet après-midi\b',
+        r'\bmaintenant\b',
+        r'\ben ce moment\b',
+        r'\bactivité',
+        r'\banimation',
+        r'\bse passe\b',
     ],
     'ecole': [
         r'\bécole',
@@ -195,9 +204,11 @@ class OaiChat:
       ):
         matched.append(self.subprompts[topic])
 
-    # Repli léger sur 'ecole.prompt' si la question est très générale (ex: "Bonjour", "Présente-toi")
-    if not matched and 'ecole' in self.subprompts:
-      matched.append(self.subprompts['ecole'])
+    # Repli sur 'ecole' + 'jpo' si la question est très générale
+    if not matched:
+      for fallback_topic in ('ecole', 'jpo'):
+        if fallback_topic in self.subprompts:
+          matched.append(self.subprompts[fallback_topic])
 
     return '\n\n'.join(matched)
 
@@ -228,7 +239,7 @@ class OaiChat:
           max_tokens=150,
       )
       cleaned = res.choices[0].message.content.strip().strip('"')
-      if cleaned == 'IGNORE' or '[IGNORE]' in cleaned:
+      if cleaned == 'IGNORE' in cleaned:
         return None
       return cleaned
     except Exception as ex:
@@ -283,20 +294,18 @@ class OaiChat:
     r = OaiResponse(response.model_dump_json())
     reply_text = r.getText()
 
-    # N'enregistre ni la question ni la réponse si le message est ignoré ([IGNORE])
-    if '[IGNORE]' not in reply_text:
-      updated_turns = (
-          past_turns
-          + [
-              {'role': 'user', 'content': inputText},
-              {'role': 'assistant', 'content': reply_text},
-          ]
-      )[-8:]
-      self.history = (
-          [{'role': 'system', 'content': base_prompt}] + updated_turns
-          if base_prompt
-          else updated_turns
-      )
+    updated_turns = (
+        past_turns
+        + [
+            {'role': 'user', 'content': inputText},
+            {'role': 'assistant', 'content': reply_text},
+        ]
+    )[-8:]
+    self.history = (
+        [{'role': 'system', 'content': base_prompt}] + updated_turns
+        if base_prompt
+        else updated_turns
+    )
 
     print('Request delay', datetime.now() - start)
     return r

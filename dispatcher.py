@@ -99,10 +99,6 @@ def main():
         response = chat.respond(clean_query)
         reply_text = response.getText().strip()
 
-        if not from_tablet and '[IGNORE]' in reply_text:
-          print('PEPPER (ignoré par modèle principal) :', clean_query)
-          return
-
         print('PEPPER:', reply_text)
         pts.push_text(reply_text)
 
